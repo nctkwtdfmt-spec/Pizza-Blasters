@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chuyito's Pizza Galaga</title>
+    <style>
+        /* Updated CSS */
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background: linear-gradient(114.95deg, rgba(235, 0, 255, 0.5) 0%, rgba(0, 0, 0, 0) 38.87%), linear-gradient(180deg, #004B5B 0%, #FFA7A7 100%), linear-gradient(244.35deg, #FFB26A 0%, #3676B1 50.58%, #00A3FF 100%), linear-gradient(244.35deg, #FFFFFF 0%, #007089 49.48%, #FF005C 100%), radial-gradient(100% 233.99% at 0% 100%, #6D3B00 0%, #8FFF00 100%), linear-gradient(307.27deg, #219D87 0.37%, #93C32E 50.19%, #2800C6 100%), radial-gradient(100% 140% at 100% 0%, #FF00C7 0%, #006C7A 49.48%, #760000 100%);
+            background-blend-mode: hard-light, overlay, overlay, overlay, difference, difference, normal;
+            background-size: cover;
+        }
+
+        canvas {
+            border: 1px solid #000;
+            background-image: url('https://i.postimg.cc/1z15NJWM/Endless-Scrolling-Starfield-in-Unity-Guido-Henkel-Guido.jpg');
+            background-repeat: no-repeat;
+            background-size: cover;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+
+        .modal-content {
+            position: relative;
+            background-color: #fefefe;
+            margin: 9% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 30%;
+            text-align: center;
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover,
+        .close:focus {
+            color: black;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .galaga-score {
+            font-size: 30px;
+            color: #000; /* Galaga yellow color */
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <div id="gameOverModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="retryGame()">×</span>
+            <p id="scoreText" class="galaga-score"></p>
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 30,
+            width: 50,
+            height: 50,
+            img: new Image(),
+            speed: 15,
+        };
+
+        const bullets = [];
+        let score = 0;
+
+        const modal = document.getElementById("gameOverModal");
+        const scoreText = document.getElementById("scoreText");
+
+        const imageUrls = {
+            bullets: 'https://i.postimg.cc/PNT2wznc/bullets.png', // Kept original, or replace with cheese string if desired
+            enemy1: 'https://thumbs.dreamstime.com/b/animated-cartoon-pizza-slice-smiley-face-pepperoni-toppings-sits-beige-backdrop-food-illustration-ideal-sticker-360042085.jpg', // Pepperoni
+            bossEnemy: 'https://images.gamebanana.com/img/ss/mods/6977974cc4135.jpg', // Whole pizza boss
+            enemy2: 'https://www.pngfind.com/pngs/m/506-5064903_mushroom-pizza-topping-clip-art-at-clkercom-vector.png', // Mushroom
+            enemy3: 'https://www.clipartmax.com/png/middle/296-2962694_olive-clipart-pizza-circle.png', // Olive
+            enemy4: 'https://thumbs.dreamstime.com/b/cartoon-peppers-celebrating-outdoors-sombrero-cooking-enjoy-outdoor-celebration-one-prepares-food-chef-hat-379538681.jpg', // Pepper (green/red)
+            player: 'https://thumbs.dreamstime.com/b/fun-d-illustration-featuring-cartoon-pizza-slice-rocket-booster-flying-space-amongst-planets-stars-playful-423219116.jpg', // Pizza slice ship
+            enemy5: 'https://media.istockphoto.com/id/538354797/vector/pizza-icons.jpg?s=612x612&w=0&k=20&c=Bu8QSNN0i9Z_jJTOEagmbLGhWiCqsLSQS93UQ4aua_A=', // Onion-like (from pizza set)
+        };
+
+        player.img.src = imageUrls.player;
+
+        let isGameOver = false;
+        let isGameStarted = false;
+
+        const enemies = [];
+
+        function showGameOverModal() {
+            scoreText.textContent = "Your Score: " + score;
+            modal.style.display = "block";
+            isGameOver = true;
+        }
+
+        function retryGame() {
+            modal.style.display = "none";
+            resetGame();
+            isGameOver = false;
+            isGameStarted = false;
+            draw();
+        }
+
+        function drawPlayer() {
+            ctx.drawImage(player.img, player.x, player.y, player.width, player.height);
+        }
+
+        function drawEnemy(enemy) {
+            const enemyImg = new Image();
+            const randomEnemyType = Math.floor(Math.random() * 5) + 1;
+            enemyImg.src = imageUrls[`enemy${randomEnemyType}`];
+            ctx.drawImage(enemyImg, enemy.x, enemy.y, enemy.width, enemy.height);
+        }
+
+        function drawBigEnemy(bigEnemy) {
+            const bigEnemyImg = new Image();
+            bigEnemyImg.src = imageUrls.bossEnemy;
+            ctx.drawImage(bigEnemyImg, bigEnemy.x, bigEnemy.y, bigEnemy.width, bigEnemy.height);
+        }
+
+        function drawBullets() {
+            for (let i = 0; i < bullets.length; i++) {
+                const bulletImg = new Image();
+                bulletImg.src = imageUrls.bullets;
+                ctx.drawImage(bulletImg, bullets[i].x, bullets[i].y, 5, 10);
+
+                bullets[i].y -= 5;
+
+                for (let j = 0; j < enemies.length; j++) {
+                    if (
+                        bullets[i] &&
+                        bullets[i].x < enemies[j].x + enemies[j].width &&
+                        bullets[i].x + 5 > enemies[j].x &&
+                        bullets[i].y < enemies[j].y + enemies[j].height &&
+                        bullets[i].y + 10 > enemies[j].y
+                    ) {
+                        if (enemies[j].width > 20) {
+                            enemies.push({
+                                x: enemies[j].x,
+                                y: enemies[j].y,
+                                width: enemies[j].width / 2,
+                                height: enemies[j].height,
+                                speed: enemies[j].speed,
+                            });
+                            enemies.push({
+                                x: enemies[j].x + enemies[j].width / 2,
+                                y: enemies[j].y,
+                                width: enemies[j].width / 2,
+                                height: enemies[j].height,
+                                speed: enemies[j].speed,
+                            });
+                        }
+                        enemies.splice(j, 1);
+                        bullets.splice(i, 1);
+                        score += 100;
+                    }
+                }
+
+                for (let k = 0; k < bigEnemies.length; k++) {
+                    if (
+                        bullets[i] &&
+                        bullets[i].x < bigEnemies[k].x + bigEnemies[k].width &&
+                        bullets[i].x + 5 > bigEnemies[k].x &&
+                        bullets[i].y < bigEnemies[k].y + bigEnemies[k].height &&
+                        bullets[i].y + 10 > bigEnemies[k].y
+                    ) {
+                        bullets.splice(i, 1);
+                        bigEnemies[k].bulletHits++;
+
+                        if (bigEnemies[k].bulletHits >= 50) {
+                            bigEnemies[k].color = "#888";
+                        }
+
+                        if (bigEnemies[k].bulletHits >= 150) {
+                            bigEnemies.splice(k, 1);
+                            score += 1000;
+                        }
+                    }
+                }
+
+                if (bullets[i] && bullets[i].y < 0) {
+                    bullets.splice(i, 1);
+                }
+            }
+        }
+
+        const bigEnemies = [];
+
+        function moveBigEnemies() {
+            for (let i = 0; i < bigEnemies.length; i++) {
+                if (bigEnemies[i].y > canvas.height) {
+                    bigEnemies[i].x = Math.random() * (canvas.width - 50);
+                    bigEnemies[i].y = Math.random() * (canvas.height / 5);
+                    bigEnemies[i].speed = 0;
+
+                    setTimeout(() => {
+                        bigEnemies[i].speed = Math.random() * 1 + 1;
+                        bigEnemies[i].x = Math.random() * (canvas.width - 50);
+                        bigEnemies[i].y = Math.random() * (canvas.height / 5);
+                    }, 20000);
+
+                    bigEnemies[i].bulletHits = 0;
+                    bigEnemies[i].color = "#F00";
+                }
+
+                if (bigEnemies[i].x < 0 || bigEnemies[i].x + bigEnemies[i].width > canvas.width) {
+                    bigEnemies[i].speed = -bigEnemies[i].speed;
+                }
+
+                bigEnemies[i].x += bigEnemies[i].speed;
+            }
+        }
+
+        function moveEnemies() {
+            for (let i = 0; i < enemies.length; i++) {
+                if (enemies[i].y > canvas.height) {
+                    enemies[i].x = Math.random() * (canvas.width - 50);
+                    enemies[i].y = Math.random() * (canvas.height / 2);
+                    enemies[i].speed = 0;
+
+                    setTimeout(() => {
+                        enemies[i].speed = Math.random() * 1 + 1;
+                        enemies[i].x = Math.random() * (canvas.width - 50);
+                        enemies[i].y = 0;
+                    }, 20000);
+                }
+
+                enemies[i].y += enemies[i].speed;
+
+                if (
+                    player.x < enemies[i].x + enemies[i].width &&
+                    player.x + player.width > enemies[i].x &&
+                    player.y < enemies[i].y + enemies[i].height &&
+                    player.y + player.height > enemies[i].y
+                ) {
+                    showGameOverModal();
+                }
+            }
+        }
+
+        function drawScore() {
+            ctx.font = "20px Arial";
+            ctx.fillStyle = "#FFF";   
+            ctx.fillText("Score: " + score, canvas.width - 150, 30);
+
+            if (score >= 1000000) {
+                alert("Congratulations! You have the highest score!");
+                resetGame();
+            }
+        }
+
+        function resetGame() {
+            score = 0;
+            player.x = canvas.width / 2;
+            player.y = canvas.height - 30;
+            enemies.length = 0;
+            bigEnemies.length = 0;
+        }
+
+        function draw() {
+            if (isGameOver || !isGameStarted) {
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawPlayer();
+            drawBullets();
+            drawScore();
+
+            if (Math.random() < 0.02 && enemies.length < 5) {
+                const randomEnemyType = Math.floor(Math.random() * 5) + 1;
+                enemies.push({
+                    x: Math.random() * (canvas.width - 50),
+                    y: 0,
+                    width: 50,
+                    height: 50,
+                    speed: Math.random() * 1 + 1,
+                    type: randomEnemyType,
+                });
+            }
+
+            if (score >= 2000 && score % 2000 === 0 && bigEnemies.length === 0) {
+                bigEnemies.push({
+                    x: Math.random() * (canvas.width - 50),
+                    y: 0,
+                    width: 100,
+                    height: 100,
+                    speed: Math.random() * 1 + 1,
+                    bulletHits: 0,
+                    color: "#F00",
+                });
+            }
+
+            for (let i = 0; i < enemies.length; i++) {
+                drawEnemy(enemies[i]);
+            }
+
+            for (let i = 0; i < bigEnemies.length; i++) {
+                drawBigEnemy(bigEnemies[i]);
+            }
+
+            moveEnemies();
+            moveBigEnemies();
+
+            requestAnimationFrame(draw);
+        }
+
+        function movePlayer(e) {
+            if (isGameOver) {
+                return;
+            }
+
+            if (e.keyCode == 37 && player.x > 0) {
+                player.x -= player.speed;
+            } else if (e.keyCode == 39 && player.x < canvas.width - player.width) {
+                player.x += player.speed;
+            }
+
+            if (e.keyCode == 32) {
+                if (!isGameStarted) {
+                    isGameStarted = true;
+                    draw();
+                } else {
+                    bullets.push({ x: player.x + player.width / 2 - 2.5, y: player.y });
+                }
+            }
+        }
+
+        document.addEventListener("keydown", movePlayer);
+
+        // Touch controls for mobile
+        let isTouching = false;
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isTouching = true;
+            if (isGameStarted) {
+                bullets.push({ x: player.x + player.width / 2 - 2.5, y: player.y });
+            } else {
+                isGameStarted = true;
+                draw();
+            }
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (isTouching) {
+                let touch = e.touches[0];
+                let rect = canvas.getBoundingClientRect();
+                let x = touch.clientX - rect.left;
+                if (x > 0 && x < canvas.width - player.width) {
+                    player.x = x;
+                }
+            }
+        });
+
+        canvas.addEventListener('touchend', (e) => {
+            isTouching = false;
+        });
+
+        draw();
+    </script>
+</body>
+</html>
